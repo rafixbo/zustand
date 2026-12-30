@@ -164,6 +164,16 @@ describe('shallow', () => {
         new URLSearchParams({ a: 'a', b: 'b' }),
       ),
     ).toBe(true)
+    // Repeated keys keep every value, not just the last one
+    expect(
+      shallow(new URLSearchParams('a=1&a=2'), new URLSearchParams('a=2')),
+    ).toBe(false)
+    expect(
+      shallow(new URLSearchParams('a=1&a=2'), new URLSearchParams('a=2&a=2')),
+    ).toBe(false)
+    expect(
+      shallow(new URLSearchParams('a=1&a=2'), new URLSearchParams('a=2&a=1')),
+    ).toBe(true)
   })
 
   it('should work with nested arrays (#2794)', () => {

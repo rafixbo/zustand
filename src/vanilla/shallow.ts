@@ -12,7 +12,24 @@ const hasIterableEntries = (
 const compareEntries = (
   valueA: { entries(): Iterable<[unknown, unknown]> },
   valueB: { entries(): Iterable<[unknown, unknown]> },
+  hasUniqueKeys = false,
 ) => {
+  if (!hasUniqueKeys) {
+    // Entries may repeat a key (e.g. URLSearchParams with `a=1&a=2`), so
+    // compare them as a multiset instead of collapsing them into a Map,
+    // which would drop all but the last value for each key.
+    const entriesB = [...valueB.entries()]
+    for (const [key, value] of valueA.entries()) {
+      const index = entriesB.findIndex(
+        ([keyB, valueB]) => Object.is(key, keyB) && Object.is(value, valueB),
+      )
+      if (index === -1) {
+        return false
+      }
+      entriesB.splice(index, 1)
+    }
+    return entriesB.length === 0
+  }
   const mapA = valueA instanceof Map ? valueA : new Map(valueA.entries())
   const mapB = valueB instanceof Map ? valueB : new Map(valueB.entries())
   if (mapA.size !== mapB.size) {
@@ -25,6 +42,9 @@ const compareEntries = (
   }
   return true
 }
+
+const hasUniqueEntryKeys = (value: object) =>
+  value instanceof Map || value instanceof Set || Array.isArray(value)
 
 // Ordered iterables
 const compareIterables = (
@@ -62,7 +82,11 @@ export function shallow<T>(valueA: T, valueB: T): boolean {
   }
   if (isIterable(valueA) && isIterable(valueB)) {
     if (hasIterableEntries(valueA) && hasIterableEntries(valueB)) {
-      return compareEntries(valueA, valueB)
+      return compareEntries(
+        valueA,
+        valueB,
+        hasUniqueEntryKeys(valueA) && hasUniqueEntryKeys(valueB),
+      )
     }
     return compareIterables(valueA, valueB)
   }
@@ -70,5 +94,6 @@ export function shallow<T>(valueA: T, valueB: T): boolean {
   return compareEntries(
     { entries: () => Object.entries(valueA) },
     { entries: () => Object.entries(valueB) },
+    true,
   )
 }
